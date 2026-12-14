@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Batam Money Tracker - By Sibling</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+body{margin:0;background:#f6f7fb;color:#111;padding:16px;padding-bottom:40px}
+h1{font-size:22px;margin:4px 0 2px} p.sub{color:#666;margin:0 0 16px;font-size:13px}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.row{display:flex;gap:10px} .row>div{flex:1}
+label{font-size:12px;color:#666;display:block;margin-bottom:4px}
+input,select{width:100%;padding:11px;border:1px solid #ddd;border-radius:10px;font-size:15px}
+button{width:100%;padding:12px;border:0;border-radius:10px;background:#111;color:#fff;font-weight:700;font-size:15px;margin-top:10px;cursor:pointer}
+button.wa{background:#25D366;color:#fff}
+button.small{width:auto;padding:7px 10px;font-size:12px;background:#eee;color:#111}
+button.danger{background:#ffecec;color:#c00}
+button.export{background:#1d4f72}
+button.import{background:#3a7ca5}
+.big{font-size:26px;font-weight:800} .green{color:#0a8a4a} .red{color:#d00}
+.progress{height:10px;background:#eee;border-radius:99px;overflow:hidden;margin-top:10px}
+.progress>div{height:100%;background:#111;width:0%}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f0f0f0}
+.item:last-child{border:0} .item b{font-size:14px} .item span{font-size:12px;color:#666}
+.tag{display:inline-block;font-size:11px;background:#eef;padding:3px 8px;border-radius:99px;margin-top:3px}
+.flex{display:flex;justify-content:space-between;align-items:center}
+.sib{border:1px solid #eee;border-radius:12px;padding:12px;margin-top:10px}
+.sib b{font-size:16px} .pill{font-size:11px;padding:3px 8px;border-radius:99px;background:#e8f5e9;color:#0a7a3a}
+.pill.over{background:#ffecec;color:#c00}
+.section-title{font-size:13px;font-weight:700;color:#444;margin:0 0 10px;text-transform:uppercase;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<h1>🇮🇩 Batam Money Tracker</h1>
+<p class="sub">Pisah ikut sibling • Export ke WhatsApp • Backup JSON</p>
+
+<!-- DASHBOARD -->
+<div class="card">
+  <div class="flex"><b>Rate</b><span style="font-size:12px;color:#666">1 RM = <input id="rate" value="4405" style="width:80px;padding:6px;display:inline-block"> IDR</span></div>
+  <div class="row" style="margin-top:14px">
+    <div><label>TOTAL DAPAT</label><div class="big green" id="totalIn">RM 0.00</div></div>
+    <div><label>TOTAL BELANJA</label><div class="big red" id="totalOut">RM 0.00</div></div>
+  </div>
+  <div style="margin-top:12px"><label>BAKI KESELURUHAN</label><div class="big" id="balance">RM 0.00</div></div>
+  <div class="progress"><div id="bar"></div></div>
+  <div style="font-size:12px;color:#666;margin-top:6px" id="pct">0% digunakan</div>
+  <button class="wa" onclick="exportWA()">📲 Export Report ke WhatsApp</button>
+</div>
+
+<!-- TAMBAH DUIT -->
+<div class="card">
+  <h3 class="section-title">➕ Duit Siblings Bagi</h3>
+  <label>Nama sibling</label><input id="giverName" placeholder="cth: Kakak, Abang, Adik...">
+  <div class="row" style="margin-top:10px"><div><label>Jumlah (RM)</label><input id="giverAmt" type="number" placeholder="500"></div></div>
+  <button onclick="addIncome()">Tambah Sibling / Tambah Duit</button>
+  <div id="siblingList"></div>
+</div>
+
+<!-- TAMBAH BELANJA -->
+<div class="card">
+  <h3 class="section-title">🛍️ Beli Barang - Guna Duit Siapa?</h3>
+  <label>Barang apa?</label><input id="itemName" placeholder="cth: Baju, Coklat, Makan">
+  <div class="row" style="margin-top:10px">
+    <div><label>Guna Duit</label><select id="useSibling"></select></div>
+    <div><label>Kategori</label><select id="cat"><option>Makan</option><option>Shopping</option><option>Transport</option><option>Hotel</option><option>Lain-lain</option></select></div>
+  </div>
+  <div style="margin-top:10px"><label>Harga (IDR)</label><input id="itemPrice" type="number" placeholder="100000"></div>
+  <div style="font-size:13px;color:#666;margin-top:8px" id="preview">≈ RM 0.00</div>
+  <button onclick="addExpense()">Tambah Belanja</button>
+  <div id="expenseList"></div>
+</div>
+
+<!-- BACKUP -->
+<div class="card">
+  <h3 class="section-title">💾 Backup & Restore</h3>
+  <p style="font-size:12px;color:#666;margin:0 0 10px">Export fail JSON untuk backup atau pindah ke device lain.</p>
+  <button class="export" onclick="exportJSON()">⬇️ Export Data (JSON)</button>
+  <button class="import" onclick="document.getElementById('importFile').click()">⬆️ Import Data (JSON)</button>
+  <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importJSON(event)">
+  <button class="danger" onclick="resetAll()" style="margin-top:10px">🗑️ Reset Semua Data</button>
+</div>
+
+<script>
+let incomes = JSON.parse(localStorage.getItem('batam2_in')||'[]');
+let expenses = JSON.parse(localStorage.getItem('batam2_ex')||'[]');
+
+function rate(){ return parseFloat(document.getElementById('rate').value)||4405 }
+function fmtRM(n){ return 'RM '+n.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2}) }
+function fmtIDR(n){ return 'Rp '+n.toLocaleString('id-ID') }
+function save(){ localStorage.setItem('batam2_in',JSON.stringify(incomes)); localStorage.setItem('batam2_ex',JSON.stringify(expenses)); render(); }
+
+function addIncome(){
+  let n=document.getElementById('giverName').value.trim()||'Sibling';
+  let a=parseFloat(document.getElementById('giverAmt').value); if(!a) return alert('Masukkan jumlah RM');
+  let ex=incomes.find(x=>x.n.toLowerCase()===n.toLowerCase());
+  if(ex) ex.a+=a; else incomes.push({n,a});
+  document.getElementById('giverName').value=''; document.getElementById('giverAmt').value=''; save();
+}
+
+function addExpense(){
+  if(!incomes.length) return alert('Tambah duit sibling dulu!');
+  let n=document.getElementById('itemName').value.trim()||'Barang';
+  let sib=document.getElementById('useSibling').value;
+  let c=document.getElementById('cat').value;
+  let idr=parseFloat(document.getElementById('itemPrice').value); if(!idr) return alert('Masukkan harga IDR');
+  expenses.unshift({n,c,idr,rm:idr/rate(),sib,date:new Date().toLocaleDateString('ms-MY')});
+  document.getElementById('itemName').value=''; document.getElementById('itemPrice').value=''; 
+  document.getElementById('preview').textContent='≈ RM 0.00'; save();
+}
+
+document.getElementById('itemPrice').addEventListener('input',e=>{ document.getElementById('preview').textContent='≈ '+fmtRM((parseFloat(e.target.value)||0)/rate()) });
+document.getElementById('rate').addEventListener('input',render);
+
+function perSibling(){
+  return incomes.map(s=>{
+    let spent=expenses.filter(e=>e.sib===s.n).reduce((sum,x)=>sum+x.rm,0);
+    return {...s, spent, bal:s.a-spent, pct:s.a?spent/s.a*100:0};
+  });
+}
+
+function render(){
+  let totalIn=incomes.reduce((s,x)=>s+x.a,0);
+  let totalOut=expenses.reduce((s,x)=>s+x.rm,0);
+  let bal=totalIn-totalOut;
+  document.getElementById('totalIn').textContent=fmtRM(totalIn);
+  document.getElementById('totalOut').textContent=fmtRM(totalOut);
+  document.getElementById('balance').textContent=fmtRM(bal);
+  document.getElementById('balance').style.color=bal<0?'#d00':'#111';
+  let pct=totalIn?Math.min(100,totalOut/totalIn*100):0;
+  document.getElementById('bar').style.width=pct+'%';
+  document.getElementById('pct').textContent=pct.toFixed(1)+'% digunakan • Baki ≈ '+fmtIDR(Math.max(0,bal)*rate());
+
+  let sibs=perSibling();
+  document.getElementById('useSibling').innerHTML=incomes.map(x=>`<option value="${x.n}">${x.n}</option>`).join('')||'<option>Tiada sibling lagi</option>';
+  document.getElementById('siblingList').innerHTML=sibs.map((x,i)=>`
+    <div class="sib">
+      <div class="flex"><b>${x.n}</b><span class="pill ${x.bal<0?'over':''}">${x.bal<0?'OVER BUDGET':'Baki '+fmtRM(x.bal)}</span></div>
+      <div style="font-size:13px;margin-top:8px;color:#444">Bagi: <b>${fmtRM(x.a)}</b> &nbsp;•&nbsp; Guna: <b style="color:#d00">${fmtRM(x.spent)}</b> &nbsp;•&nbsp; ${x.pct.toFixed(0)}% guna</div>
+      <div class="progress"><div style="width:${Math.min(100,x.pct)}%;background:${x.bal<0?'#d00':'#0a8a4a'}"></div></div>
+      <button class="small" onclick="removeSibling('${x.n}')">Padam sibling ni</button>
+    </div>`).join('')||'<p style="color:#999;font-size:13px">Belum ada sibling. Tambah kat atas.</p>';
+
+  document.getElementById('expenseList').innerHTML=expenses.map((x,i)=>`
+    <div class="item"><div><b>${x.n}</b><br><span>${x.date} • Guna duit <b>${x.sib}</b> • ${fmtIDR(x.idr)}</span><br><span class="tag">${x.c}</span></div>
+    <div style="text-align:right"><b>${fmtRM(x.rm)}</b><br><button class="small" onclick="removeExpense(${i})">Padam</button></div></div>`).join('')||'<p style="color:#999;font-size:13px">Belum ada belanja</p>';
+}
+
+function removeSibling(name){
+  if(!confirm('Padam '+name+' dan semua belanja dia?')) return;
+  incomes=incomes.filter(x=>x.n!==name);
+  expenses=expenses.filter(e=>e.sib!==name);
+  save();
+}
+
+function removeExpense(i){
+  if(!confirm('Padam belanja ni?')) return;
+  expenses.splice(i,1); save();
+}
+
+function exportWA(){
+  let totalIn=incomes.reduce((s,x)=>s+x.a,0);
+  let totalOut=expenses.reduce((s,x)=>s+x.rm,0);
+  let bal=totalIn-totalOut;
+  let sibs=perSibling();
+  let msg=`🇮🇩 BATAM TRIP - MONEY TRACKER\n`;
+  msg+=`Rate: 1 RM = ${rate()} IDR\n`;
+  msg+=`------------------------------\n`;
+  msg+=`Total Dapat: RM ${totalIn.toFixed(2)}\n`;
+  msg+=`Total Belanja: RM ${totalOut.toFixed(2)}\n`;
+  msg+=`Baki: RM ${bal.toFixed(2)} (Rp ${Math.max(0,bal*rate()).toLocaleString('id-ID')})\n\n`;
+  msg+=`📊 IKUT SIBLING:\n`;
+  if(!sibs.length) msg+=`- Belum ada duit masuk\n`;
+  sibs.forEach(s=>{ msg+=`• ${s.n}: Bagi RM ${s.a.toFixed(2)} | Guna RM ${s.spent.toFixed(2)} | Baki RM ${s.bal.toFixed(2)}\n`; });
+  msg+=`\n🛍️ SENARAI BELANJA:\n`;
+  if(!expenses.length) msg+=`- Belum ada belanja\n`;
+  [...expenses].reverse().forEach(e=>{ msg+=`• ${e.n} (${e.c}) - Guna duit ${e.sib}: Rp ${e.idr.toLocaleString('id-ID')} (≈ RM ${e.rm.toFixed(2)})\n`; });
+  msg+=`\nDikira guna Batam Money Tracker`;
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+}
+
+// ---- BACKUP JSON ----
+function exportJSON(){
+  let data={
+    app:'batam-money-tracker',
+    version:1,
+    exportedAt:new Date().toISOString(),
+    rate:rate(),
+    incomes:incomes,
+    expenses:expenses
+  };
+  let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  let url=URL.createObjectURL(blob);
+  let a=document.createElement('a');
+  let stamp=new Date().toISOString().slice(0,10);
+  a.href=url;
+  a.download=`batam-backup-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function importJSON(e){
+  let file=e.target.files[0];
+  if(!file) return;
+  let reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      let data=JSON.parse(ev.target.result);
+      if(!data.incomes || !data.expenses){
+        alert('Fail JSON tak sah. Pastikan fail backup dari app ni.');
+        return;
+      }
+      if(!confirm('Import akan GANTIKAN data sekarang. Teruskan?')) return;
+      incomes=data.incomes||[];
+      expenses=data.expenses||[];
+      if(data.rate) document.getElementById('rate').value=data.rate;
+      save();
+      alert('✅ Import berjaya!\n'+incomes.length+' sibling, '+expenses.length+' belanja.');
+    }catch(err){
+      alert('Gagal baca fail: '+err.message);
+    }
+    e.target.value='';
+  };
+  reader.readAsText(file);
+}
+
+function resetAll(){
+  if(confirm('Padam SEMUA data? Tindakan ni tak boleh undo.')){
+    if(confirm('Confirm sekali lagi - semua data akan hilang.')){
+      incomes=[]; expenses=[]; save();
+    }
+  }
+}
+
+render();
+</script>
+</body>
+</html>
